@@ -199,5 +199,18 @@ python3 detect_person.py
 
 ## 発展
 ----
-- 人出はなくりんごやバナナなど別の物体を発見したときに通知するように変更してみましょう
+先のコードで人検出を判定している部分は以下のコードです．この部分を参考に，人以外の物にも対応させてみましょう．
+
+```python
+def detection_callback(self, msg):
+    # 画像内の物体と，それぞれの認識結果を順に調べる
+    for detection in msg.detections:
+        for result in detection.results:
+            # このYOLOプログラムでは人のクラス名は "person"
+            if result.hypothesis.class_id == 'person':
+                print('人を検出！！', flush=True)
+                return  # 1枚の画像につき1回だけ表示する
+```
+
+- 人ではなくりんごやバナナなど別の物体を発見したときに通知するように変更してみましょう（また，その他どのような物体を認識できるか試してみましょう）
 - 認識した物体の座標を取得してみましょう
