@@ -29,3 +29,4 @@ VirtualBoxもしくはWSL2を利用したロボット開発環境のセットア
 - [9. AI活用編]()
     - [9.1 準備](/tutorials/tutorial9.1.md)
     - [9.2 物体認識を使ってみよう](/tutorials/tutorial9.2.md)
+    - [9.3 骨格検出を使ってみよう](/tutorials/tutorial9.3.md)
