@@ -55,3 +55,102 @@ cd ~/Documents/robot_project_ai
 
 ### 結果の確認
 [9.2 物体認識を使ってみよう](/tutorials/tutorial9.2.md)のときと同様，rqtを開き，Topicを表示させてみましょう．
+
+## 手首の座標を取得してみる
+例として，Publishされている姿勢推定結果をSubscribeして右手首の画像中の座標を取得するプログラムを動かしてみましょう．以下のようなコードで右手首の座標を取得できます．
+
+なお，このプログラムは自分のVirtualBox内のUbuntuで実行します．
+
+```py
+#!/usr/bin/env python3
+"""姿勢推定トピックから右手首の座標を受信して端末に表示する。"""
+
+import sys
+
+import rclpy
+from rclpy.node import Node
+from vision_msgs.msg import Detection2DArray
+
+
+class RightWristSubscriber(Node):
+    def __init__(self):
+        super().__init__("right_wrist_subscriber")
+
+        # 信頼度がこの値未満の右手首は表示しない．
+        self.declare_parameter("confidence_threshold", 0.5)
+        self.confidence_threshold = float(
+            self.get_parameter("confidence_threshold").value
+        )
+
+        # 姿勢推定ノードが配信する関節点の配列を購読する．
+        self.subscription = self.create_subscription(
+            Detection2DArray,
+            "/pose/keypoints",
+            self.on_keypoints,
+            10,
+        )
+        self.get_logger().info("/pose/keypoints を購読中")
+
+    def on_keypoints(self, msg: Detection2DArray) -> None:
+        """受信した関節点から右手首を選び，座標を端末に表示する．"""
+        points = []
+
+        for detection in msg.detections:
+            # 各関節点の種類と信頼度は，results 内の hypothesis に格納されている．
+            if not detection.results:
+                continue
+
+            hypothesis = detection.results[0].hypothesis
+
+            # COCO の関節名が right_wrist の点だけを対象にする．
+            if hypothesis.class_id != "right_wrist":
+                continue
+
+            # 推定の信頼度が指定した閾値より低い場合は表示しない．
+            if hypothesis.score < self.confidence_threshold:
+                continue
+
+            # 座標は元画像上のピクセル単位で，原点は画像の左上である．
+            # 人物 ID は同じフレーム内で人物と関節を対応付ける値であり，追跡 ID ではない．
+            person_id = detection.id or "不明"
+            x = detection.bbox.center.position.x
+            y = detection.bbox.center.position.y
+            points.append(
+                f"人物 ID: {person_id}  座標: x={x:.1f}, y={y:.1f} px"
+                f"  信頼度: {hypothesis.score:.2f}"
+            )
+
+        # 最新フレームの結果を表示するため，端末を消去してから内容を書き直す．
+        lines = [
+            "右手首の位置（画像上のピクセル座標）",
+            f"frame_id: {msg.header.frame_id}",
+            "",
+        ]
+
+        # 閾値以上の右手首が見つからなかった場合も，状態を表示する．
+        lines.extend(points or [
+            f"信頼度 {self.confidence_threshold:.2f} 以上の右手首は検出されていない"
+        ])
+
+        sys.stdout.write("\033[2J\033[H" + "\n".join(lines) + "\n")
+        sys.stdout.flush()
+
+
+def main():
+    # ROS 2 ノードを初期化し，メッセージを受信し続ける．
+    rclpy.init()
+    node = RightWristSubscriber()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        # Ctrl+C で終了した場合は，後続の終了処理へ進む．
+        pass
+    finally:
+        # 終了時にノードと ROS 2 のリソースを解放する．
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
+```
